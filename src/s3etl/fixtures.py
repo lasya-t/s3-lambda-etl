@@ -26,7 +26,8 @@ def activations_csv(n: int, bad_share: float = 0.03, extra_column: bool = False,
 
 
 def s3_event(bucket: str, key: str, etag: str = "abc") -> dict:
-    """An S3 ObjectCreated notification. The key is URL-encoded, as in the real payload."""
+    """An S3 ObjectCreated notification. The key is URL-encoded as in the real payload: a space becomes +, a
+    plus becomes %2B, slashes stay."""
     return {"Records": [{"eventSource": "aws:s3", "eventName": "ObjectCreated:Put",
                          "s3": {"bucket": {"name": bucket},
-                                "object": {"key": quote_plus(key), "eTag": etag, "size": 0}}}]}
+                                "object": {"key": quote_plus(key, safe="/"), "eTag": etag, "size": 0}}}]}
