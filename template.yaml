@@ -1,0 +1,36 @@
+# AWS SAM template for deploying the handler (not deployed by this repo; the tests run against moto).
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: CSV activations in the raw bucket -> Parquet in the curated bucket
+
+Resources:
+  RawBucket:
+    Type: AWS::S3::Bucket
+  CuratedBucket:
+    Type: AWS::S3::Bucket   # a different bucket from the trigger, so output can never re-trigger the function
+
+  ActivationsEtl:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.11
+      Handler: s3etl.handler.handler
+      CodeUri: src/
+      MemorySize: 512
+      Timeout: 300
+      Environment:
+        Variables:
+          CURATED_BUCKET: !Ref CuratedBucket
+      Policies:
+        - S3ReadPolicy: {BucketName: !Ref RawBucket}
+        - S3CrudPolicy: {BucketName: !Ref CuratedBucket}
+      Events:
+        CsvUploaded:
+          Type: S3
+          Properties:
+            Bucket: !Ref RawBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - {Name: prefix, Value: incoming/}
+                  - {Name: suffix, Value: .csv}
